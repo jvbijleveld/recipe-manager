@@ -23,7 +23,7 @@ public class RecipeService {
     }
 
     public Recipe getRecipeById(Long recipeId) {
-        return recipeRepository.findById(recipeId).orElseThrow(ResourceNotFoundException::new);
+        return recipeRepository.findById(recipeId).orElseThrow(() -> recipeNotFound(recipeId));
     }
 
     public Recipe createNewRecipe(Recipe recipe) {
@@ -31,13 +31,17 @@ public class RecipeService {
     }
 
     public Recipe updateRecipe(Long id, Recipe recipe) {
-        var currentRecipe = recipeRepository.findById(id).orElseThrow(ResourceNotFoundException::new);
+        var currentRecipe = recipeRepository.findById(id).orElseThrow(() -> recipeNotFound(id));
 
         currentRecipe.setName(recipe.getName());
         currentRecipe.setDescription(recipe.getDescription());
         currentRecipe.setServes(recipe.getServes());
         currentRecipe.setInstructions(mapInstructions(currentRecipe, recipe.getInstructions()));
         return recipeRepository.save(currentRecipe);
+    }
+
+    private ResourceNotFoundException recipeNotFound(Long recipeId) {
+        return new ResourceNotFoundException("Recipe %d not found".formatted(recipeId));
     }
 
     private List<Instruction> mapInstructions(Recipe recipe, List<Instruction> newInstructions) {

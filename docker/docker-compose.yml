@@ -18,7 +18,7 @@ services:
       - recipe-manager
 
   db:
-    image: recipe-manager-db:latest
+    image: jvbijleveld/recipe-manager-db:latest
     environment:
       POSTGRES_PASSWORD: ${DB_PASS:-recipe_manager}
       TZ: ${DOCKER_TIMEZONE:-UTC}
@@ -29,12 +29,12 @@ services:
     volumes:
       - ./postgres-data:/var/lib/postgresql/data
     ports:
-      - 5432:5432
+      - 5435:5432
     networks:
       - recipe-manager
 
   api:
-    image: recipe-manager:latest
+    image: jvbijleveld/recipe-manager:latest
     labels:
       - traefik.enable=true
       - traefik.http.routers.rm-api.rule=Host(`${HOSTNAME}`) && PathPrefix(`${API_PREFIX}`)
@@ -45,6 +45,7 @@ services:
       TZ: ${DOCKER_TIMEZONE:-UTC}
       OAUTH_CLIENT_ID: ${OAUTH_CLIENT_ID:-}
       OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET:-}
+      DB_PORT: 5435
     depends_on:
       - db
     networks:
