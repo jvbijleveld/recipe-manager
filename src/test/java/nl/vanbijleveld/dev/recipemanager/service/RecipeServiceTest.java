@@ -3,7 +3,6 @@ package nl.vanbijleveld.dev.recipemanager.service;
 import nl.vanbijleveld.dev.recipemanager.dao.RecipeRepository;
 import nl.vanbijleveld.dev.recipemanager.exceptions.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -15,8 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
+// Deliberately PER_METHOD (the default): PER_CLASS reuses one instance, so mocks
+// are created once per class and stubs leak between test methods.
 @ExtendWith(MockitoExtension.class)
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class RecipeServiceTest {
 
     @Mock
