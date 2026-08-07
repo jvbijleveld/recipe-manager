@@ -3,6 +3,7 @@ package nl.vanbijleveld.dev.recipemanager.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
@@ -31,5 +32,11 @@ public class Recipe {
 
     @Column(name = "serves")
     private Integer serves;
+
+    @Column(name = "created_by")
+    private String createdBy;
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
 
 }

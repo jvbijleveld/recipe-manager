@@ -1,5 +1,6 @@
 package nl.vanbijleveld.dev.recipemanager.config;
 
+import nl.vanbijleveld.dev.recipemanager.exceptions.ForbiddenException;
 import nl.vanbijleveld.dev.recipemanager.exceptions.ResourceNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +15,12 @@ public class GlobalExceptionHandler {
     @ResponseBody
     public ResponseEntity<String> handleDataParamsNotValid(ResourceNotFoundException ex) {
         return new ResponseEntity<>(ex.getMessage(), HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    @ResponseBody
+    public ResponseEntity<String> handleForbidden(ForbiddenException ex) {
+        return new ResponseEntity<>(ex.getMessage(), HttpStatus.FORBIDDEN);
     }
 
 }
