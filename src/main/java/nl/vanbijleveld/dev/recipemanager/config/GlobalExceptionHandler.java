@@ -14,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -26,7 +27,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final String UNIQUE_RECIPE_NAME = "recipe_uidx";
 
-    /** One invalid field in the request body, for example {@code instructions[0].step}. */
+    /** One invalid field or request parameter, for example {@code instructions[0].step}. */
     public record InvalidField(String field, String message) {
     }
 
@@ -62,6 +63,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         var problem = ex.getBody();
         problem.setProperty("errors", ex.getFieldErrors().stream()
                 .map(error -> new InvalidField(error.getField(), error.getDefaultMessage()))
+                .toList());
+        return handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    /** Invalid request parameters, such as a page size that is too large. */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        var problem = ex.getBody();
+        problem.setProperty("errors", ex.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream()
+                        .map(error -> new InvalidField(
+                                result.getMethodParameter().getParameterName(), error.getDefaultMessage())))
                 .toList());
         return handleExceptionInternal(ex, problem, headers, status, request);
     }

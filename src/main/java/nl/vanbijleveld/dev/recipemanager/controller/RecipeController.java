@@ -1,15 +1,19 @@
 package nl.vanbijleveld.dev.recipemanager.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeLastMade;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeMadeEventResponse;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeMadeSummary;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeMapper;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeRequest;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeResponse;
+import nl.vanbijleveld.dev.recipemanager.dto.RecipeSummary;
 import nl.vanbijleveld.dev.recipemanager.service.RecipeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -21,12 +25,19 @@ import java.util.UUID;
 public class RecipeController {
 
     public static final String CLAIMS_STRING = "email";
+    public static final String TOTAL_COUNT_HEADER = "X-Total-Count";
+
     @Autowired
     private RecipeService recipeService;
 
     @GetMapping(value = "/recipe")
-    public List<RecipeResponse> getAllRecipes() {
-        return recipeService.findAllRecipes().stream().map(RecipeMapper::toResponse).toList();
+    public ResponseEntity<List<RecipeSummary>> getRecipes(
+            @RequestParam(required = false) @Min(0) @Max(1_000_000) Integer page,
+            @RequestParam(required = false) @Min(1) @Max(100) Integer size) {
+        var recipes = recipeService.findRecipes(page, size);
+        return ResponseEntity.ok()
+                .header(TOTAL_COUNT_HEADER, String.valueOf(recipes.getTotalElements()))
+                .body(recipes.getContent());
     }
 
     @GetMapping(value = "/recipe/last-made")

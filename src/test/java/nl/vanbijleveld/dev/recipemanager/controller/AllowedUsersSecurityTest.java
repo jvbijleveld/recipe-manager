@@ -6,12 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.util.List;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -38,7 +37,7 @@ class AllowedUsersSecurityTest {
 
     @Test
     void allowedEmail_isOk() throws Exception {
-        when(recipeService.findAllRecipes()).thenReturn(List.of());
+        when(recipeService.findRecipes(null, null)).thenReturn(Page.empty());
 
         mockMvc.perform(get("/recipe").with(jwt().jwt(j -> j
                         .claim("email", "chef@example.com")
@@ -48,7 +47,7 @@ class AllowedUsersSecurityTest {
 
     @Test
     void allowedEmail_isMatchedCaseInsensitively() throws Exception {
-        when(recipeService.findAllRecipes()).thenReturn(List.of());
+        when(recipeService.findRecipes(null, null)).thenReturn(Page.empty());
 
         mockMvc.perform(get("/recipe").with(jwt().jwt(j -> j.claim("email", "COOK@example.com"))))
                 .andExpect(status().isOk());

@@ -44,7 +44,7 @@ sh scripts/deploy-stack.sh stop  # docker compose down
 ### Package layout (`nl.vanbijleveld.dev.recipemanager`)
 
 - `entity` — JPA entities: `Recipe` 1—* `Instruction` 1—* `Ingredient`. All `@OneToMany` associations use `cascade = CascadeType.PERSIST` only with `orphanRemoval = true` (no `MERGE`/`REMOVE`).
-- `dao` — `RecipeRepository` (plain `JpaRepository`, no custom queries yet).
+- `dao` — Spring Data repositories. `RecipeRepository.findSummaries` reads the list without instructions, in one query.
 - `service` — `RecipeService` contains all business logic.
 - `controller` — `RecipeController` (`/recipe`) and `PublicController` (`/ping`, unauthenticated health check).
 - `config` — `WebSecurityConfiguration` (JWT resource-server security) and `GlobalExceptionHandler` (`@ControllerAdvice`).
@@ -66,6 +66,8 @@ Any other change to update semantics needs to be handled explicitly in this reco
 ### REST verbs are non-standard
 
 `RecipeController` uses `PUT /recipe` to **create** a recipe and `POST /recipe/{id}` to **update** one — the inverse of typical REST convention. Keep this in mind when adding endpoints so behavior stays consistent with the existing API, or flag it if changing it.
+
+`GET /recipe` returns a plain array of `RecipeSummary` (no instructions) with the total in `X-Total-Count`. Paging is opt-in through `page` (from 0) and `size` (max 100): without them it returns everything, because the web app and the MCP server search and count in the full list.
 
 ### Security
 

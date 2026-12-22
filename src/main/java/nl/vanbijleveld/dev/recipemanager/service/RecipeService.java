@@ -7,12 +7,17 @@ import nl.vanbijleveld.dev.recipemanager.dao.RecipeMadeEventRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.RecipeRepository;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeLastMade;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeMadeSummary;
+import nl.vanbijleveld.dev.recipemanager.dto.RecipeSummary;
 import nl.vanbijleveld.dev.recipemanager.entity.Ingredient;
 import nl.vanbijleveld.dev.recipemanager.entity.Instruction;
 import nl.vanbijleveld.dev.recipemanager.entity.Recipe;
 import nl.vanbijleveld.dev.recipemanager.entity.RecipeMadeEvent;
 import nl.vanbijleveld.dev.recipemanager.exceptions.ForbiddenException;
 import nl.vanbijleveld.dev.recipemanager.exceptions.ResourceNotFoundException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,13 +32,25 @@ import java.util.stream.Collectors;
 @AllArgsConstructor
 public class RecipeService {
 
+    private static final int DEFAULT_PAGE_SIZE = 20;
+
+    /** Oldest first. The id makes the order unique, so no recipe is skipped or repeated between pages. */
+    private static final Sort LIST_ORDER = Sort.by("createdAt", "id");
+
     private final RecipeRepository recipeRepository;
     private final InstructionRepository instructionRepository;
     private final IngredientRepository ingredientRepository;
     private final RecipeMadeEventRepository recipeMadeEventRepository;
 
-    public List<Recipe> findAllRecipes() {
-        return recipeRepository.findAll().stream().toList();
+    /**
+     * Without page and size this returns all recipes: the clients search and count in the full
+     * list, so a default page size would silently hide recipes from them.
+     */
+    public Page<RecipeSummary> findRecipes(Integer page, Integer size) {
+        var pageable = page == null && size == null
+                ? Pageable.unpaged(LIST_ORDER)
+                : PageRequest.of(page == null ? 0 : page, size == null ? DEFAULT_PAGE_SIZE : size, LIST_ORDER);
+        return recipeRepository.findSummaries(pageable);
     }
 
     public Recipe getRecipeById(UUID recipeId) {
