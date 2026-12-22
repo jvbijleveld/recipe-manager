@@ -41,3 +41,4 @@ mem*.db
 /scripts/*
 /docker/postgres-data/
 /.claude/
+/.env

@@ -84,6 +84,6 @@ CSRF is disabled and sessions are `STATELESS`. Measured behaviour if CSRF is re-
 
 JUnit 5 + Mockito (`@ExtendWith(MockitoExtension.class)`), fixtures built via `RecipeFixture` (a static builder for a full `Recipe` → `Instruction` → `Ingredient` graph). `RecipeServiceTest` mocks `RecipeRepository` directly rather than using `@SpringBootTest`/`@DataJpaTest` — prefer this lighter-weight style for new service tests.
 
-Do **not** add `@TestInstance(Lifecycle.PER_CLASS)` to a Mockito test: mocks are then created once per class and stubs leak between methods, producing order-dependent failures. `RecipeServiceTest` relies on the default per-method lifecycle.
+Do **not** add `@TestInstance(Lifecycle.PER_CLASS)` to a Mockito test: mocks are then created once per class and stubs leak between methods, producing order-ded spendent failures. `RecipeServiceTest` relies on the default per-method lifecycle.
 
 Web-layer tests use `@WebMvcTest`, which in Boot 4 lives in `org.springframework.boot.webmvc.test.autoconfigure` and comes from the separate `spring-boot-starter-webmvc-test` dependency — `spring-boot-starter-test` alone no longer provides it. Use `@MockitoBean` (not the removed `@MockBean`), and note that `@SpringBootTest` no longer auto-configures MockMvc; add `@AutoConfigureMockMvc` explicitly if you need it there. `RecipeManagerApplicationTests` is a bare context-load smoke test and needs a reachable PostgreSQL.

@@ -20,6 +20,7 @@ services:
   db:
     image: jvbijleveld/recipe-manager-db:latest
     environment:
+      POSTGRES_USER: recipe_user
       POSTGRES_PASSWORD: ${DB_PASS:-recipe_manager}
       TZ: ${DOCKER_TIMEZONE:-UTC}
       DATABASE: ${DATABASE:-recipe_manager}

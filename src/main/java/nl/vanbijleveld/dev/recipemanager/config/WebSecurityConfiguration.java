@@ -1,6 +1,8 @@
 package nl.vanbijleveld.dev.recipemanager.config;
 
 import java.util.List;
+import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -17,7 +19,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class WebSecurityConfiguration {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            @Value("${security.allowed-emails:}") Set<String> allowedEmails) {
         return http
                 // Nothing here is cookie- or session-authenticated, so there is no CSRF
                 // attack surface to protect. Measured: bearer-token requests are not
@@ -29,18 +33,21 @@ public class WebSecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/ping").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                        .anyRequest().authenticated())
+                        .anyRequest().access(new AllowedUsersAuthorizationManager(allowedEmails)))
                 // The JwtDecoder is auto-configured from
-                // spring.security.oauth2.resourceserver.jwt.issuer-uri.
+                // spring.security.oauth2.resourceserver.jwt.issuer-uri (and .audiences).
                 .oauth2ResourceServer(oauth2ResourceServer ->
                         oauth2ResourceServer.jwt(Customizer.withDefaults()))
                 .build();
     }
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${security.cors.allowed-origins:http://localhost:5173,http://localhost:5183}") List<String> allowedOrigins) {
+        // Only needed when the frontend is served from another origin (Vite dev server).
+        // Behind Traefik the frontend and /api share one origin, so CORS never kicks in.
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:5173", "http://localhost:5183"));
+        configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
 
