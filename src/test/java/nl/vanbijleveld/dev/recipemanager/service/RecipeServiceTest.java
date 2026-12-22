@@ -4,6 +4,8 @@ import nl.vanbijleveld.dev.recipemanager.dao.IngredientRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.InstructionRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.RecipeMadeEventRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.RecipeRepository;
+import nl.vanbijleveld.dev.recipemanager.entity.Ingredient;
+import nl.vanbijleveld.dev.recipemanager.entity.Instruction;
 import nl.vanbijleveld.dev.recipemanager.entity.Recipe;
 import nl.vanbijleveld.dev.recipemanager.exceptions.ForbiddenException;
 import nl.vanbijleveld.dev.recipemanager.exceptions.ResourceNotFoundException;
@@ -19,6 +21,7 @@ import java.util.UUID;
 import static java.util.Optional.ofNullable;
 import static nl.vanbijleveld.dev.recipemanager.fixture.RecipeFixture.mockRecipe;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -58,6 +61,35 @@ class RecipeServiceTest {
     @Test
     void testFindRecipe_notFound() {
         assertThrows(ResourceNotFoundException.class, () -> recipeService.getRecipeById(RECIPE_ID));
+    }
+
+    @Test
+    void testCreateRecipe_ignoresIdsAndOwnerFromRequest() {
+        when(recipeRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        var flour = Ingredient.builder().id(UUID.randomUUID()).ingredientName("Flour").build();
+        var mix = Instruction.builder().id(UUID.randomUUID()).step(1).ingredients(List.of(flour)).build();
+        var incoming = Recipe.builder().id(RECIPE_ID).name("Pancakes").createdBy("owner@example.com")
+                .instructions(List.of(mix)).build();
+
+        var created = recipeService.createNewRecipe(incoming, "cook@example.com");
+
+        assertNull(created.getId());
+        assertEquals("cook@example.com", created.getCreatedBy());
+        assertEquals("Pancakes", created.getName());
+        var step = created.getInstructions().getFirst();
+        assertNull(step.getId());
+        assertEquals(1, step.getStep());
+        assertNull(step.getIngredients().getFirst().getId());
+        assertEquals("Flour", step.getIngredients().getFirst().getIngredientName());
+    }
+
+    @Test
+    void testCreateRecipe_withoutInstructions() {
+        when(recipeRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var created = recipeService.createNewRecipe(Recipe.builder().name("Toast").build(), "cook@example.com");
+
+        assertEquals(List.of(), created.getInstructions());
     }
 
     @Test

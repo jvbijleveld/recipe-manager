@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
@@ -97,6 +98,28 @@ class RecipeUpdateIntegrationTest {
         assertEquals(List.of("Syrup"),
                 saved.getFirst().getIngredients().stream().map(Ingredient::getIngredientName).toList());
         assertEquals(1, countRows("instruction where recipe", id));
+    }
+
+    /** An id in the create request must not overwrite, or change the owner of, an existing recipe. */
+    @Test
+    void createWithExistingIdLeavesThatRecipeUntouched() {
+        var id = createRecipe();
+        var originalName = recipeService.getRecipeById(id).getName();
+        entityManager.clear();
+
+        var hijack = Recipe.builder().id(id).name("Hijack " + id)
+                .instructions(new ArrayList<>()).build();
+        var createdId = recipeService.createNewRecipe(hijack, "mallory@example.com").getId();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertNotEquals(id, createdId);
+        var original = recipeService.getRecipeById(id);
+        assertEquals(OWNER, original.getCreatedBy());
+        assertEquals(originalName, original.getName());
+        assertEquals("Mix", original.getInstructions().getFirst().getDescription());
+        assertEquals("Flour", original.getInstructions().getFirst().getIngredients().getFirst().getIngredientName());
+        assertEquals("mallory@example.com", recipeService.getRecipeById(createdId).getCreatedBy());
     }
 
     @Test

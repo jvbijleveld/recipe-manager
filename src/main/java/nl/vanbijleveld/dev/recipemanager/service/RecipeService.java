@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -39,10 +40,21 @@ public class RecipeService {
         return recipeRepository.findById(recipeId).orElseThrow(() -> recipeNotFound(recipeId));
     }
 
+    /**
+     * Copies the allowed fields instead of saving the request body itself: with an id in the body,
+     * save() would merge() it and overwrite the existing recipe, whoever owns it.
+     */
     public Recipe createNewRecipe(Recipe recipe, String createdBy) {
-        recipe.setCreatedBy(createdBy);
-        recipe.setCreatedAt(LocalDateTime.now());
-        return recipeRepository.save(recipe);
+        var newRecipe = Recipe.builder()
+                .name(recipe.getName())
+                .description(recipe.getDescription())
+                .serves(recipe.getServes())
+                .instructions(new ArrayList<>())
+                .createdBy(createdBy)
+                .createdAt(LocalDateTime.now())
+                .build();
+        newRecipe.getInstructions().addAll(mapInstructions(newRecipe, emptyIfNull(recipe.getInstructions())));
+        return recipeRepository.save(newRecipe);
     }
 
     @Transactional
@@ -116,6 +128,10 @@ public class RecipeService {
         managed.addAll(updated);
     }
 
+    private static <T> List<T> emptyIfNull(List<T> list) {
+        return list == null ? List.of() : list;
+    }
+
     private List<Instruction> mapInstructions(Recipe recipe, List<Instruction> newInstructions) {
 
        return newInstructions.stream().map(instruction ->
@@ -136,7 +152,7 @@ public class RecipeService {
                                 .description(instruction.getDescription())
                                 .duration(instruction.getDuration())
                                 .appliance(instruction.getAppliance())
-                                .ingredients(mapIngredients(List.of(), instruction.getIngredients()))
+                                .ingredients(mapIngredients(List.of(), emptyIfNull(instruction.getIngredients())))
                                 .build()
                     )
         ).toList();
