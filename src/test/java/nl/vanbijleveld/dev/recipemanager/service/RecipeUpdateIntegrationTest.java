@@ -1,6 +1,7 @@
 package nl.vanbijleveld.dev.recipemanager.service;
 
 import jakarta.persistence.EntityManager;
+import nl.vanbijleveld.dev.recipemanager.TestDatabaseConfiguration;
 import nl.vanbijleveld.dev.recipemanager.entity.Ingredient;
 import nl.vanbijleveld.dev.recipemanager.entity.Instruction;
 import nl.vanbijleveld.dev.recipemanager.entity.Recipe;
@@ -9,6 +10,7 @@ import nl.vanbijleveld.dev.recipemanager.enums.UnitEnum;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.temporal.ChronoUnit;
@@ -22,10 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Updates against a real PostgreSQL, because the mocked {@code RecipeServiceTest} cannot see
- * what JPA does with new child rows. Needs a reachable database, like
- * {@code RecipeManagerApplicationTests}; every test is rolled back.
+ * what JPA does with new child rows. Needs Docker; every test is rolled back.
  */
 @SpringBootTest
+@Import(TestDatabaseConfiguration.class)
 @Transactional
 class RecipeUpdateIntegrationTest {
 

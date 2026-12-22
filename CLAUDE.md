@@ -13,7 +13,7 @@ Requires **Java 25** — the build fails on older JDKs. The wrapper is `distribu
 ```sh
 export JAVA_HOME=$(/usr/libexec/java_home -v 25)   # required; JDK 17/18 will not build
 
-./mvnw clean install          # full build + tests
+./mvnw clean verify           # full build + tests + coverage check; needs Docker
 ./mvnw test                   # run all tests
 ./mvnw test -Dtest=RecipeServiceTest                       # run a single test class
 ./mvnw test -Dtest=RecipeServiceTest#testFindRecipe_ok      # run a single test method
@@ -59,7 +59,7 @@ Because the entity associations only cascade `PERSIST`, `RecipeService.updateRec
 - `mapInstructions` matches incoming `Instruction`s to existing ones by their **`step`** number (not id), mutates matches in place, and builds new `Instruction` entities for anything unmatched.
 - `mapIngredients` does the same for `Ingredient`s, matched by **`id`**.
 
-`updateRecipe` is `@Transactional` and deliberately does **not** call `save()`: that would `merge()` the recipe and, without `CascadeType.MERGE`, store new steps/ingredients as empty rows. `RecipeUpdateIntegrationTest` guards this (needs a reachable PostgreSQL, as does `RecipeManagerApplicationTests`).
+`updateRecipe` is `@Transactional` and deliberately does **not** call `save()`: that would `merge()` the recipe and, without `CascadeType.MERGE`, store new steps/ingredients as empty rows. `RecipeUpdateIntegrationTest` guards this (needs Docker).
 
 Any other change to update semantics needs to be handled explicitly in this reconciliation code. Children missing from the incoming payload are deleted through `orphanRemoval`; this only works because `replaceAll` changes the managed collection in place, so never replace it with a setter.
 
@@ -89,4 +89,8 @@ JUnit 5 + Mockito (`@ExtendWith(MockitoExtension.class)`), fixtures built via `R
 
 Do **not** add `@TestInstance(Lifecycle.PER_CLASS)` to a Mockito test: mocks are then created once per class and stubs leak between methods, producing order-ded spendent failures. `RecipeServiceTest` relies on the default per-method lifecycle.
 
-Web-layer tests use `@WebMvcTest`, which in Boot 4 lives in `org.springframework.boot.webmvc.test.autoconfigure` and comes from the separate `spring-boot-starter-webmvc-test` dependency — `spring-boot-starter-test` alone no longer provides it. Use `@MockitoBean` (not the removed `@MockBean`), and note that `@SpringBootTest` no longer auto-configures MockMvc; add `@AutoConfigureMockMvc` explicitly if you need it there. `RecipeManagerApplicationTests` is a bare context-load smoke test and needs a reachable PostgreSQL.
+Web-layer tests use `@WebMvcTest`, which in Boot 4 lives in `org.springframework.boot.webmvc.test.autoconfigure` and comes from the separate `spring-boot-starter-webmvc-test` dependency — `spring-boot-starter-test` alone no longer provides it. Use `@MockitoBean` (not the removed `@MockBean`), and note that `@SpringBootTest` no longer auto-configures MockMvc; add `@AutoConfigureMockMvc` explicitly if you need it there. `RecipeManagerApplicationTests` is a bare context-load smoke test.
+
+Tests that need a database use `@SpringBootTest` with `@Import(TestDatabaseConfiguration.class)`: a Testcontainers PostgreSQL set up by `docker/db/init_db.sh`, with the app connecting as the limited `recipe_user`. They need a running Docker and never touch the local database.
+
+`./mvnw verify` fails below 85% line coverage (JaCoCo). `.github/workflows/ci.yml` runs it, plus an OSV-Scanner job on a CycloneDX SBOM of the runtime dependencies.

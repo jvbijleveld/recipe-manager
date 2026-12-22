@@ -1,5 +1,6 @@
 package nl.vanbijleveld.dev.recipemanager.controller;
 
+import nl.vanbijleveld.dev.recipemanager.TestDatabaseConfiguration;
 import nl.vanbijleveld.dev.recipemanager.entity.Recipe;
 import nl.vanbijleveld.dev.recipemanager.service.RecipeService;
 import org.junit.jupiter.api.AfterEach;
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -23,10 +25,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Needs a reachable PostgreSQL. Not {@code @Transactional}: the unique index is only checked when
+ * Needs Docker. Not {@code @Transactional}: the unique index is only checked when
  * the request really commits. So it deletes its own recipes afterwards.
  */
 @SpringBootTest
+@Import(TestDatabaseConfiguration.class)
 @AutoConfigureMockMvc
 @TestPropertySource(properties = "security.allowed-emails=")
 class DuplicateRecipeNameIntegrationTest {

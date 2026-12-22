@@ -11,8 +11,21 @@ docker compose --env-file .env -f docker/docker-compose.yml up -d db
 
 export JAVA_HOME=$(/usr/libexec/java_home -v 25)
 set -a; . ./.env; set +a
-./mvnw spring-boot:run                     # of: ./mvnw test
+./mvnw spring-boot:run
 ```
+
+## Testen
+
+```sh
+./mvnw verify
+```
+
+De tests starten met Testcontainers hun eigen PostgreSQL. Docker moet dus draaien, maar de database
+hierboven is niet nodig en wordt niet aangeraakt. `verify` faalt onder 85% regeldekking; het rapport
+staat in `target/site/jacoco/index.html`.
+
+GitHub Actions draait dit bij elke push naar `main` en elke pull request. Een aparte job zoekt met
+OSV-Scanner naar bekende kwetsbaarheden in de libraries van de app, ook elke maandag.
 
 ## Databasegebruikers
 
