@@ -1,15 +1,13 @@
-version: "3.7"
+# Local stack. Settings come from .env in the project root (see .env.example):
+#   docker compose --env-file .env -f docker/docker-compose.yml up -d db
 
 services:
   traefik:
-    image: "traefik:v2.4"
+    image: traefik:v3.8.3
     command:
       - --entrypoints.web.address=:80
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
-      - --api=true # Don't do that in production
-      - --api.insecure=true # Don't do that in production
-      - --log.level=DEBUG
     ports:
       - "80:80"
     volumes:
@@ -18,39 +16,57 @@ services:
       - recipe-manager
 
   db:
-    image: jvbijleveld/recipe-manager-db:latest
+    image: postgres:18.6-alpine
     environment:
-      POSTGRES_USER: recipe_user
-      POSTGRES_PASSWORD: ${DB_PASS:-recipe_manager}
+      # The postgres superuser is only for administration; the app never uses it.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?set it in .env}
+      DB_FLYWAY_PASSWORD: ${DB_FLYWAY_PASSWORD:?set it in .env}
       TZ: ${DOCKER_TIMEZONE:-UTC}
-      DATABASE: ${DATABASE:-recipe_manager}
-      DB_PORT: 5432
-      LANG: en_US.utf8
     command: [ "postgres", "-c", "log_min_duration_statement=${DB_LOG_MIN_DURATION_STATEMENT:--1}" ]
     volumes:
-      - ./postgres-data:/var/lib/postgresql/data
+      - ./db/init_db.sh:/docker-entrypoint-initdb.d/init_db.sh:ro
+      # PostgreSQL 18 keeps its data in a subdirectory per major version, so mount the parent.
+      - db-data:/var/lib/postgresql
     ports:
-      - 5435:5432
+      - "127.0.0.1:5435:5432"
+    healthcheck:
+      # Over TCP: the temporary server that runs init_db.sh only listens on a socket.
+      test: [ "CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres" ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     networks:
       - recipe-manager
 
   api:
-    image: jvbijleveld/recipe-manager:latest
+    image: jvbijleveld/recepten-api:latest
     labels:
       - traefik.enable=true
-      - traefik.http.routers.rm-api.rule=Host(`${HOSTNAME}`) && PathPrefix(`${API_PREFIX}`)
+      - traefik.http.routers.rm-api.rule=Host(`${HOSTNAME:-localhost}`) && PathPrefix(`/api`)
       - traefik.http.routers.rm-api.entrypoints=web
       - traefik.http.services.rm-api.loadbalancer.server.port=8080
-      - traefik.docker.network=traefik_default
+      - traefik.docker.network=recipe-manager
     environment:
       TZ: ${DOCKER_TIMEZONE:-UTC}
-      OAUTH_CLIENT_ID: ${OAUTH_CLIENT_ID:-}
-      OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET:-}
-      DB_PORT: 5435
+      # Inside the network: the service name and the container port, not the published 5435.
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: recipe_user
+      DB_PASSWORD: ${DB_PASSWORD:?set it in .env}
+      DB_FLYWAY_USERNAME: recipe_owner
+      DB_FLYWAY_PASSWORD: ${DB_FLYWAY_PASSWORD:?set it in .env}
+      # Required: without it every Google account that can log in is allowed.
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:?set it in .env}
+      DEBUG_LEVEL: ${DEBUG_LEVEL:-INFO}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - recipe-manager
+
+volumes:
+  db-data:
 
 networks:
   recipe-manager:

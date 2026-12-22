@@ -42,3 +42,4 @@ mem*.db
 /docker/postgres-data/
 /.claude/
 /.env
+*.dump

@@ -17,28 +17,27 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 25)   # required; JDK 17/18 will no
 ./mvnw test                   # run all tests
 ./mvnw test -Dtest=RecipeServiceTest                       # run a single test class
 ./mvnw test -Dtest=RecipeServiceTest#testFindRecipe_ok      # run a single test method
-DB_PORT=5435 ./mvnw spring-boot:run   # run locally against the docker-compose Postgres
+set -a; . ./.env; set +a; ./mvnw spring-boot:run   # run locally against the docker-compose Postgres
 ```
 
 Lombok is wired through `<annotationProcessorPaths>` in `pom.xml`, not just the compile classpath. This is **required** on JDK 23+, which no longer discovers annotation processors implicitly — remove it and every Lombok-generated getter/builder silently disappears, producing a wall of "cannot find symbol" errors.
 
 ### Running locally against Docker Postgres
 
-`docker/docker-compose.yml` spins up Traefik + Postgres + the API image, but the API service expects a pre-built image (`jvbijleveld/recipe-manager`), so for local development run just the `db` service and point the app at it. Note the compose file maps Postgres to host port **5435**, while `application.yml` defaults `DB_PORT` to `5432` — so pass `DB_PORT=5435` locally, or you may silently hit a different project's database. `docker/db/init_db.sql` creates the `recipe_manager` database, the `recipe_user` role, and the `recipe_schema` schema — run it against a fresh Postgres before the app can connect.
+`docker/docker-compose.yml` runs Traefik + Postgres + the API image (`jvbijleveld/recepten-api`). For local development run just the `db` service; `README.md` has the commands, including how to move an older database over. Compose reads the project-root `.env` (template: `.env.example`) and refuses to start while a password or `ALLOWED_EMAILS` is missing.
+
+Postgres is published on `127.0.0.1:5435`, while `application.yml` defaults `DB_PORT` to `5432` — load `.env` or pass `DB_PORT=5435`, or you may silently hit a different project's database. Inside the Docker network the api container uses `db:5432`.
+
+`docker/db/init_db.sh` creates the database, the schema and two roles, only on an empty data volume: `recipe_owner` owns the schema and runs Flyway, `recipe_user` is the running app and can only read and write rows. Never run the app as a superuser or as the owner. `application.yml` still defaults the Flyway user to `recipe_user`, for deployments that predate this split.
 
 ```sh
 sh scripts/build-images.sh api   # build the API jar into a Docker image (linux/arm64) and push it
-sh scripts/build-images.sh db    # build the Postgres image (with init_db.sql baked in) and push it
+sh scripts/build-images.sh db    # build the Postgres image (with init_db.sh baked in) and push it
 sh scripts/deploy-stack.sh       # docker compose up -d for the full stack (traefik + db + api)
 sh scripts/deploy-stack.sh stop  # docker compose down
 ```
 
-`scripts/deploy-stack.sh` exports OAuth client credentials and DB password as plain env vars before calling `docker compose` — these are local dev placeholder values, not real secrets, and the script is gitignored (`/scripts/*`) so it never lands in version control.
-
-Two known problems with the containerised stack (both predate the Spring Boot 4 upgrade and are untested here, since only the `db` service is exercised locally):
-
-- `deploy-stack.sh` exports `API_PREFIX=api` **without a leading slash**. Tomcat requires a context path to start with `/`, so the api container fails at startup. It needs `API_PREFIX=/api` (which also matches what the Traefik `PathPrefix` label expects).
-- The `api` service sets `DB_PORT: 5435` and never sets `DB_HOST`. Inside the Docker network Postgres listens on `5432` and the host is `db`, so the container cannot reach the database — it defaults to `localhost`, i.e. itself. It needs `DB_HOST: db` and `DB_PORT: 5432`; `5435` is only the *host*-side published port.
+`scripts/` is gitignored. Never commit secrets there or elsewhere: early commits contain Google client secrets from this script.
 
 ## Architecture
 
@@ -78,7 +77,7 @@ CSRF is disabled and sessions are `STATELESS`. Measured behaviour if CSRF is re-
 
 ### Database
 
-- Postgres, with all application tables living in a dedicated `recipe_schema` schema (not `public`); `search_path` is set at the database/user level in `docker/db/init_db.sql`.
+- Postgres, with all application tables living in a dedicated `recipe_schema` schema (not `public`); `search_path` is set at the database level in `docker/db/init_db.sh`.
 - All primary and foreign keys are `uuid` (Java `UUID`, `GenerationType.UUID`); `V003__ids_to_uuid.sql` converted them from `serial`/`bigint`. UUIDs are random, so never sort by id to get creation order.
 - Schema changes go through Flyway migrations in `src/main/resources/db/migration`, named `V<n>__description.sql` (e.g. `V001__build_tables.sql`). Add new migrations rather than editing existing ones.
 - `application.yml` is env-var driven for both `spring.datasource` and `spring.flyway` (`DB_HOST`, `DB_PORT`, `DB_USERNAME`/`DB_FLYWAY_USERNAME`, `DB_PASSWORD`/`DB_FLYWAY_PASSWORD`), defaulting to `localhost:5432` with user `recipe_user`.
