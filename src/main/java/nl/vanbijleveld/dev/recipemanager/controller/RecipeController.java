@@ -1,9 +1,12 @@
 package nl.vanbijleveld.dev.recipemanager.controller;
 
+import jakarta.validation.Valid;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeLastMade;
+import nl.vanbijleveld.dev.recipemanager.dto.RecipeMadeEventResponse;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeMadeSummary;
-import nl.vanbijleveld.dev.recipemanager.entity.Recipe;
-import nl.vanbijleveld.dev.recipemanager.entity.RecipeMadeEvent;
+import nl.vanbijleveld.dev.recipemanager.dto.RecipeMapper;
+import nl.vanbijleveld.dev.recipemanager.dto.RecipeRequest;
+import nl.vanbijleveld.dev.recipemanager.dto.RecipeResponse;
 import nl.vanbijleveld.dev.recipemanager.service.RecipeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -22,8 +25,8 @@ public class RecipeController {
     private RecipeService recipeService;
 
     @GetMapping(value = "/recipe")
-    public List<Recipe> getAllRecipes() {
-        return recipeService.findAllRecipes();
+    public List<RecipeResponse> getAllRecipes() {
+        return recipeService.findAllRecipes().stream().map(RecipeMapper::toResponse).toList();
     }
 
     @GetMapping(value = "/recipe/last-made")
@@ -32,18 +35,21 @@ public class RecipeController {
     }
 
     @GetMapping(value = "/recipe/{recipeId}")
-    public Recipe getRecipe(@PathVariable UUID recipeId) {
-        return recipeService.getRecipeById(recipeId);
+    public RecipeResponse getRecipe(@PathVariable UUID recipeId) {
+        return RecipeMapper.toResponse(recipeService.getRecipeById(recipeId));
     }
 
     @PutMapping(value = "/recipe")
-    public Recipe createRecipe(@RequestBody Recipe recipe, @AuthenticationPrincipal Jwt jwt) {
-        return recipeService.createNewRecipe(recipe, jwt.getClaimAsString(CLAIMS_STRING));
+    public RecipeResponse createRecipe(@Valid @RequestBody RecipeRequest recipe, @AuthenticationPrincipal Jwt jwt) {
+        return RecipeMapper.toResponse(
+                recipeService.createNewRecipe(RecipeMapper.toEntity(recipe), jwt.getClaimAsString(CLAIMS_STRING)));
     }
 
     @PostMapping(value = "/recipe/{recipeId}")
-    public Recipe updateRecipe(@PathVariable UUID recipeId, @RequestBody Recipe recipe, @AuthenticationPrincipal Jwt jwt) {
-        return recipeService.updateRecipe(recipeId, recipe, jwt.getClaimAsString(CLAIMS_STRING));
+    public RecipeResponse updateRecipe(@PathVariable UUID recipeId, @Valid @RequestBody RecipeRequest recipe,
+                                       @AuthenticationPrincipal Jwt jwt) {
+        return RecipeMapper.toResponse(recipeService.updateRecipe(
+                recipeId, RecipeMapper.toEntity(recipe), jwt.getClaimAsString(CLAIMS_STRING)));
     }
 
     @DeleteMapping(value = "/recipe/{recipeId}")
@@ -59,8 +65,9 @@ public class RecipeController {
 
     @PostMapping(value = "/recipe/{recipeId}/made")
     @ResponseStatus(HttpStatus.CREATED)
-    public RecipeMadeEvent registerRecipeMade(@PathVariable UUID recipeId, @AuthenticationPrincipal Jwt jwt) {
-        return recipeService.registerRecipeMadeEvent(recipeId, jwt.getClaimAsString(CLAIMS_STRING));
+    public RecipeMadeEventResponse registerRecipeMade(@PathVariable UUID recipeId, @AuthenticationPrincipal Jwt jwt) {
+        return RecipeMapper.toResponse(
+                recipeService.registerRecipeMadeEvent(recipeId, jwt.getClaimAsString(CLAIMS_STRING)));
     }
 
 }

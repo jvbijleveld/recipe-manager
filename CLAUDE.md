@@ -49,7 +49,8 @@ Two known problems with the containerised stack (both predate the Spring Boot 4 
 - `service` — `RecipeService` contains all business logic.
 - `controller` — `RecipeController` (`/recipe`) and `PublicController` (`/ping`, unauthenticated health check).
 - `config` — `WebSecurityConfiguration` (JWT resource-server security) and `GlobalExceptionHandler` (`@ControllerAdvice`).
-- `exceptions` — `ResourceNotFoundException`, mapped to `404` by `GlobalExceptionHandler`.
+- `dto` — the API contract: `RecipeRequest`/`RecipeResponse` and their nested records, translated by `RecipeMapper` in the controller. Never expose or accept an entity directly. Bean Validation limits on the requests must match the column sizes in the migrations.
+- `exceptions` — `ResourceNotFoundException` (`404`) and `ForbiddenException` (`403`), mapped by `GlobalExceptionHandler`. All errors are RFC 9457 `ProblemDetail`s; invalid fields are listed under `errors`, and a duplicate recipe name (index `recipe_uidx`) gives `409`.
 - `enums` — `ActionEnum` (instruction actions) and `UnitEnum` (ingredient units), persisted via `@Enumerated(EnumType.STRING)`.
 
 ### Update logic is manual, not cascaded
