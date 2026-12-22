@@ -1,5 +1,6 @@
 package nl.vanbijleveld.dev.recipemanager.controller;
 
+import nl.vanbijleveld.dev.recipemanager.dto.RecipeLastMade;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeMadeSummary;
 import nl.vanbijleveld.dev.recipemanager.entity.Recipe;
 import nl.vanbijleveld.dev.recipemanager.entity.RecipeMadeEvent;
@@ -23,6 +24,11 @@ public class RecipeController {
     @GetMapping(value = "/recipe")
     public List<Recipe> getAllRecipes() {
         return recipeService.findAllRecipes();
+    }
+
+    @GetMapping(value = "/recipe/last-made")
+    public List<RecipeLastMade> getLastMadePerRecipe() {
+        return recipeService.findLastMadePerRecipe();
     }
 
     @GetMapping(value = "/recipe/{recipeId}")

@@ -5,6 +5,7 @@ import nl.vanbijleveld.dev.recipemanager.dao.IngredientRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.InstructionRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.RecipeMadeEventRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.RecipeRepository;
+import nl.vanbijleveld.dev.recipemanager.dto.RecipeLastMade;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeMadeSummary;
 import nl.vanbijleveld.dev.recipemanager.entity.Ingredient;
 import nl.vanbijleveld.dev.recipemanager.entity.Instruction;
@@ -95,6 +96,11 @@ public class RecipeService {
             throw recipeNotFound(recipeId);
         }
         return recipeMadeEventRepository.summarizeByRecipeId(recipeId);
+    }
+
+    /** Recipes that were never made are not in the list. */
+    public List<RecipeLastMade> findLastMadePerRecipe() {
+        return recipeMadeEventRepository.findLastMadePerRecipe();
     }
 
     private ResourceNotFoundException recipeNotFound(UUID recipeId) {

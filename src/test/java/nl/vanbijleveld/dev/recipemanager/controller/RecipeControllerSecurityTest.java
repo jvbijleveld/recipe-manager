@@ -101,6 +101,12 @@ class RecipeControllerSecurityTest {
     }
 
     @Test
+    void lastMade_isNotTreatedAsRecipeId() throws Exception {
+        mockMvc.perform(get("/recipe/last-made").with(jwt()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void getRecipe_withNonUuidId_isBadRequest() throws Exception {
         mockMvc.perform(get("/recipe/1").with(jwt()))
                 .andExpect(status().isBadRequest());

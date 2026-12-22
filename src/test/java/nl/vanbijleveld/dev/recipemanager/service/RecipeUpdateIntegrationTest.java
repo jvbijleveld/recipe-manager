@@ -140,6 +140,23 @@ class RecipeUpdateIntegrationTest {
                 summary.lastMadeAt().truncatedTo(ChronoUnit.MILLIS));
     }
 
+    @Test
+    void lastMadePerRecipeHasOneRowPerMadeRecipe() {
+        var made = createRecipe();
+        var neverMade = createRecipe();
+        recipeService.registerRecipeMadeEvent(made, OWNER);
+        var last = recipeService.registerRecipeMadeEvent(made, OWNER);
+        entityManager.flush();
+
+        // Other recipes may exist in the database, so only look at our own.
+        var rows = recipeService.findLastMadePerRecipe().stream()
+                .filter(row -> List.of(made, neverMade).contains(row.recipeId())).toList();
+        assertEquals(1, rows.size());
+        assertEquals(made, rows.getFirst().recipeId());
+        assertEquals(last.getMadeAt().truncatedTo(ChronoUnit.MILLIS),
+                rows.getFirst().lastMadeAt().truncatedTo(ChronoUnit.MILLIS));
+    }
+
     private int countRows(String fromAndColumn, UUID id) {
         return ((Number) entityManager.createNativeQuery("select count(*) from " + fromAndColumn + " = :id")
                 .setParameter("id", id).getSingleResult()).intValue();
