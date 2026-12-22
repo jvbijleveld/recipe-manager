@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Getter
@@ -15,12 +16,12 @@ import java.time.LocalDateTime;
 public class RecipeMadeEvent {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false)
-    private Long id;
+    private UUID id;
 
     @Column(name = "recipe", nullable = false)
-    private Long recipeId;
+    private UUID recipeId;
 
     @Column(name = "email", nullable = false)
     private String email;

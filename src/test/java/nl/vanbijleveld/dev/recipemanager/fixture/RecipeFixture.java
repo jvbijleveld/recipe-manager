@@ -6,7 +6,9 @@ import nl.vanbijleveld.dev.recipemanager.entity.Recipe;
 import nl.vanbijleveld.dev.recipemanager.enums.ActionEnum;
 import nl.vanbijleveld.dev.recipemanager.enums.UnitEnum;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class RecipeFixture {
 
@@ -14,14 +16,14 @@ public class RecipeFixture {
         //not implemented
     }
 
-    public static Recipe mockRecipe(Long id) {
+    public static Recipe mockRecipe(UUID id) {
         List<Ingredient> ingredients = getIngredients();
         List<Instruction> instructions = getInstructionList(ingredients);
 
         return Recipe.builder()
                 .id(id)
                 .name("Mock Recipe")
-                .instructions(instructions)
+                .instructions(new ArrayList<>(instructions))
                 .build();
     }
 

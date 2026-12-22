@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import nl.vanbijleveld.dev.recipemanager.enums.UnitEnum;
 
+import java.util.UUID;
+
 @Entity
 @Getter
 @Setter
@@ -14,9 +16,9 @@ import nl.vanbijleveld.dev.recipemanager.enums.UnitEnum;
 public class Ingredient {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false)
-    private Long id;
+    private UUID id;
 
     @Column(name = "name", nullable = false)
     private String ingredientName;

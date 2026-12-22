@@ -5,6 +5,7 @@ import nl.vanbijleveld.dev.recipemanager.dao.IngredientRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.InstructionRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.RecipeMadeEventRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.RecipeRepository;
+import nl.vanbijleveld.dev.recipemanager.dto.RecipeMadeSummary;
 import nl.vanbijleveld.dev.recipemanager.entity.Ingredient;
 import nl.vanbijleveld.dev.recipemanager.entity.Instruction;
 import nl.vanbijleveld.dev.recipemanager.entity.Recipe;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,7 +34,7 @@ public class RecipeService {
         return recipeRepository.findAll().stream().toList();
     }
 
-    public Recipe getRecipeById(Long recipeId) {
+    public Recipe getRecipeById(UUID recipeId) {
         return recipeRepository.findById(recipeId).orElseThrow(() -> recipeNotFound(recipeId));
     }
 
@@ -42,34 +44,39 @@ public class RecipeService {
         return recipeRepository.save(recipe);
     }
 
-    public Recipe updateRecipe(Long id, Recipe recipe, String requestedBy) {
+    @Transactional
+    public Recipe updateRecipe(UUID id, Recipe recipe, String requestedBy) {
         var currentRecipe = recipeRepository.findById(id).orElseThrow(() -> recipeNotFound(id));
 
         if (!Objects.equals(currentRecipe.getCreatedBy(), requestedBy)) {
-            throw new ForbiddenException("Recipe %d can only be updated by its owner".formatted(id));
+            throw new ForbiddenException("Recipe %s can only be updated by its owner".formatted(id));
         }
 
         currentRecipe.setName(recipe.getName());
         currentRecipe.setDescription(recipe.getDescription());
         currentRecipe.setServes(recipe.getServes());
-        currentRecipe.setInstructions(mapInstructions(currentRecipe, recipe.getInstructions()));
-        return recipeRepository.save(currentRecipe);
+        replaceAll(currentRecipe.getInstructions(), mapInstructions(currentRecipe, recipe.getInstructions()));
+        // No save(): currentRecipe is managed, so the commit writes the changes and persists new
+        // children. save() would merge() it, and without CascadeType.MERGE that replaces new steps
+        // and ingredients by empty rows.
+        return currentRecipe;
     }
 
     @Transactional
-    public void deleteRecipe(Long id, String requestedBy) {
+    public void deleteRecipe(UUID id, String requestedBy) {
         var recipe = recipeRepository.findById(id).orElseThrow(() -> recipeNotFound(id));
 
         if (!Objects.equals(recipe.getCreatedBy(), requestedBy)) {
-            throw new ForbiddenException("Recipe %d can only be deleted by its owner".formatted(id));
+            throw new ForbiddenException("Recipe %s can only be deleted by its owner".formatted(id));
         }
 
+        recipeMadeEventRepository.deleteByRecipeId(id);
         recipe.getInstructions().forEach(instruction -> ingredientRepository.deleteAll(instruction.getIngredients()));
         instructionRepository.deleteAll(recipe.getInstructions());
         recipeRepository.delete(recipe);
     }
 
-    public RecipeMadeEvent registerRecipeMadeEvent(Long recipeId, String email) {
+    public RecipeMadeEvent registerRecipeMadeEvent(UUID recipeId, String email) {
         if (!recipeRepository.existsById(recipeId)) {
             throw recipeNotFound(recipeId);
         }
@@ -83,8 +90,24 @@ public class RecipeService {
         return recipeMadeEventRepository.save(event);
     }
 
-    private ResourceNotFoundException recipeNotFound(Long recipeId) {
-        return new ResourceNotFoundException("Recipe %d not found".formatted(recipeId));
+    public RecipeMadeSummary getRecipeMadeSummary(UUID recipeId) {
+        if (!recipeRepository.existsById(recipeId)) {
+            throw recipeNotFound(recipeId);
+        }
+        return recipeMadeEventRepository.summarizeByRecipeId(recipeId);
+    }
+
+    private ResourceNotFoundException recipeNotFound(UUID recipeId) {
+        return new ResourceNotFoundException("Recipe %s not found".formatted(recipeId));
+    }
+
+    /**
+     * Changes the managed collection in place, so orphanRemoval deletes the children that are no
+     * longer in it. Assigning a new list with a setter makes Hibernate throw instead.
+     */
+    private static <T> void replaceAll(List<T> managed, List<T> updated) {
+        managed.clear();
+        managed.addAll(updated);
     }
 
     private List<Instruction> mapInstructions(Recipe recipe, List<Instruction> newInstructions) {
@@ -97,23 +120,25 @@ public class RecipeService {
                         newInstruction.setAction(instruction.getAction());
                         newInstruction.setDuration(instruction.getDuration());
                         newInstruction.setAppliance(instruction.getAppliance());
-                        newInstruction.setIngredients(mapIngredients(newInstruction, instruction.getIngredients()));
+                        replaceAll(newInstruction.getIngredients(),
+                                mapIngredients(newInstruction.getIngredients(), instruction.getIngredients()));
                         return newInstruction;
                     }).orElseGet(() ->
                         Instruction.builder()
                                 .step(instruction.getStep())
                                 .action(instruction.getAction())
+                                .description(instruction.getDescription())
                                 .duration(instruction.getDuration())
                                 .appliance(instruction.getAppliance())
-                                .ingredients(instruction.getIngredients())
+                                .ingredients(mapIngredients(List.of(), instruction.getIngredients()))
                                 .build()
                     )
-        ).collect(Collectors.toList());
+        ).toList();
     }
 
-    private List<Ingredient> mapIngredients(Instruction instruction, List<Ingredient> newIngredients) {
+    private List<Ingredient> mapIngredients(List<Ingredient> currentIngredients, List<Ingredient> newIngredients) {
         return newIngredients.stream().map(ingredient ->
-                instruction.getIngredients().stream()
+                currentIngredients.stream()
                         .filter(ing -> Objects.equals(ing.getId(), ingredient.getId()))
                         .findFirst().map(newIngredient -> {
                             newIngredient.setIngredientName(ingredient.getIngredientName());
@@ -126,7 +151,7 @@ public class RecipeService {
                                     .unit(ingredient.getUnit())
                                     .build()
                         )
-                ).collect(Collectors.toList());
+                ).toList();
     }
 
 }

@@ -5,6 +5,7 @@ import lombok.*;
 import nl.vanbijleveld.dev.recipemanager.enums.ActionEnum;
 
 import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Getter
@@ -16,9 +17,9 @@ import java.util.List;
 public class Instruction {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false)
-    private Long id;
+    private UUID id;
 
     @Column(name = "step", nullable = false)
     private Integer step;
@@ -30,7 +31,7 @@ public class Instruction {
     @Column(name = "description")
     private String description;
 
-    @OneToMany(cascade = CascadeType.PERSIST)
+    @OneToMany(cascade = CascadeType.PERSIST, orphanRemoval = true)
     @JoinColumn(name = "instruction", referencedColumnName = "id", nullable = false)
     private List<Ingredient> ingredients;
 

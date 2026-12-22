@@ -16,7 +16,8 @@ spring:
           issuer-uri: https://accounts.google.com
           # Only accept ID tokens issued for our own Google OAuth client (aud claim).
           # Empty = no audience check (local dev); always set OAUTH_CLIENT_ID in production.
-          audiences: ${OAUTH_CLIENT_ID:}
+#          audiences: ${OAUTH_CLIENT_ID:}
+          audiences: 852555352427-rs0e8mn2u0kv8fdrnaqdrio480hnk0kl.apps.googleusercontent.com
 
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/recipe_manager?useSSL=false&gssEncMode=disable
@@ -41,7 +42,14 @@ security:
   # Comma-separated e-mail addresses allowed to use the API. Empty = any authenticated user.
   allowed-emails: ${ALLOWED_EMAILS:}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5183}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    csrf:
+      enabled: false
 
 logging:
   level:

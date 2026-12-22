@@ -12,11 +12,14 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.UUID;
+
 import static nl.vanbijleveld.dev.recipemanager.fixture.RecipeFixture.mockRecipe;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,6 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(WebSecurityConfiguration.class)
 class RecipeControllerSecurityTest {
 
+    private static final UUID RECIPE_ID = UUID.fromString("0b9f5c1e-6f0a-4d7e-9a53-2f1c8e4d7b60");
+
     private static final String NEW_RECIPE_JSON = """
             {"name":"Pancakes","instructions":[]}""";
 
@@ -53,7 +58,7 @@ class RecipeControllerSecurityTest {
 
     @Test
     void createRecipe_withJwt_returnsCreatedRecipe() throws Exception {
-        when(recipeService.createNewRecipe(any(), any())).thenReturn(mockRecipe(1L));
+        when(recipeService.createNewRecipe(any(), any())).thenReturn(mockRecipe(RECIPE_ID));
 
         mockMvc.perform(put("/recipe").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -71,28 +76,34 @@ class RecipeControllerSecurityTest {
 
     @Test
     void deleteRecipe_withJwt_returnsNoContent() throws Exception {
-        mockMvc.perform(delete("/recipe/1").with(jwt()))
+        mockMvc.perform(delete("/recipe/{id}", RECIPE_ID).with(jwt()))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     void deleteRecipe_withoutToken_isUnauthorized() throws Exception {
-        mockMvc.perform(delete("/recipe/1"))
+        mockMvc.perform(delete("/recipe/{id}", RECIPE_ID))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void registerRecipeMade_withJwt_returnsCreated() throws Exception {
-        when(recipeService.registerRecipeMadeEvent(any(), any())).thenReturn(RecipeMadeEvent.builder().id(1L).build());
+        when(recipeService.registerRecipeMadeEvent(any(), any())).thenReturn(RecipeMadeEvent.builder().id(UUID.randomUUID()).build());
 
-        mockMvc.perform(post("/recipe/1/made").with(jwt()))
+        mockMvc.perform(post("/recipe/{id}/made", RECIPE_ID).with(jwt()))
                 .andExpect(status().isCreated());
     }
 
     @Test
     void registerRecipeMade_withoutToken_isUnauthorized() throws Exception {
-        mockMvc.perform(post("/recipe/1/made"))
+        mockMvc.perform(post("/recipe/{id}/made", RECIPE_ID))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void getRecipe_withNonUuidId_isBadRequest() throws Exception {
+        mockMvc.perform(get("/recipe/1").with(jwt()))
+                .andExpect(status().isBadRequest());
     }
 
 }

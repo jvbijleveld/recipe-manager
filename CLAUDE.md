@@ -44,7 +44,7 @@ Two known problems with the containerised stack (both predate the Spring Boot 4 
 
 ### Package layout (`nl.vanbijleveld.dev.recipemanager`)
 
-- `entity` — JPA entities: `Recipe` 1—* `Instruction` 1—* `Ingredient`. All `@OneToMany` associations use `cascade = CascadeType.PERSIST` only (no `MERGE`/`REMOVE`, no `orphanRemoval`).
+- `entity` — JPA entities: `Recipe` 1—* `Instruction` 1—* `Ingredient`. All `@OneToMany` associations use `cascade = CascadeType.PERSIST` only with `orphanRemoval = true` (no `MERGE`/`REMOVE`).
 - `dao` — `RecipeRepository` (plain `JpaRepository`, no custom queries yet).
 - `service` — `RecipeService` contains all business logic.
 - `controller` — `RecipeController` (`/recipe`) and `PublicController` (`/ping`, unauthenticated health check).
@@ -54,12 +54,14 @@ Two known problems with the containerised stack (both predate the Spring Boot 4 
 
 ### Update logic is manual, not cascaded
 
-Because the entity associations only cascade `PERSIST`, `RecipeService.updateRecipe` cannot rely on JPA to merge or delete child rows on save. Instead it manually reconciles the object graph:
+Because the entity associations only cascade `PERSIST`, `RecipeService.updateRecipe` cannot rely on JPA to merge child rows on save. Instead it manually reconciles the object graph:
 
 - `mapInstructions` matches incoming `Instruction`s to existing ones by their **`step`** number (not id), mutates matches in place, and builds new `Instruction` entities for anything unmatched.
 - `mapIngredients` does the same for `Ingredient`s, matched by **`id`**.
 
-Any change to update semantics (e.g. deleting removed steps/ingredients) needs to be handled explicitly in this reconciliation code — nothing happens automatically via cascade. There is currently no path that deletes a child row that was removed from the incoming payload.
+`updateRecipe` is `@Transactional` and deliberately does **not** call `save()`: that would `merge()` the recipe and, without `CascadeType.MERGE`, store new steps/ingredients as empty rows. `RecipeUpdateIntegrationTest` guards this (needs a reachable PostgreSQL, as does `RecipeManagerApplicationTests`).
+
+Any other change to update semantics needs to be handled explicitly in this reconciliation code. Children missing from the incoming payload are deleted through `orphanRemoval`; this only works because `replaceAll` changes the managed collection in place, so never replace it with a setter.
 
 ### REST verbs are non-standard
 
@@ -76,7 +78,8 @@ CSRF is disabled and sessions are `STATELESS`. Measured behaviour if CSRF is re-
 ### Database
 
 - Postgres, with all application tables living in a dedicated `recipe_schema` schema (not `public`); `search_path` is set at the database/user level in `docker/db/init_db.sql`.
-- Schema changes go through Flyway migrations in `src/main/resources/db/migration`, named `V<n>__description.sql` (currently only `V001__build_tables.sql`). Add new migrations rather than editing existing ones.
+- All primary and foreign keys are `uuid` (Java `UUID`, `GenerationType.UUID`); `V003__ids_to_uuid.sql` converted them from `serial`/`bigint`. UUIDs are random, so never sort by id to get creation order.
+- Schema changes go through Flyway migrations in `src/main/resources/db/migration`, named `V<n>__description.sql` (e.g. `V001__build_tables.sql`). Add new migrations rather than editing existing ones.
 - `application.yml` is env-var driven for both `spring.datasource` and `spring.flyway` (`DB_HOST`, `DB_PORT`, `DB_USERNAME`/`DB_FLYWAY_USERNAME`, `DB_PASSWORD`/`DB_FLYWAY_PASSWORD`), defaulting to `localhost:5432` with user `recipe_user`.
 - `server.servlet.context-path` defaults to `/api` (overridable via `API_PREFIX`), so all controller mappings are served under `/api/...` outside of tests. Use Spring's `${VAR:default}` placeholder syntax here, **not** shell-style `${VAR:-default}` — the latter yields a literal `-/api`, which Tomcat rejects at startup with "Context path must start with '/'". `API_PREFIX` must include the leading slash.
 

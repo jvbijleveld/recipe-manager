@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.UUID;
 
 import static java.util.Optional.ofNullable;
 import static nl.vanbijleveld.dev.recipemanager.fixture.RecipeFixture.mockRecipe;
@@ -28,6 +29,8 @@ import static org.mockito.Mockito.when;
 // are created once per class and stubs leak between test methods.
 @ExtendWith(MockitoExtension.class)
 class RecipeServiceTest {
+
+    private static final UUID RECIPE_ID = UUID.fromString("0b9f5c1e-6f0a-4d7e-9a53-2f1c8e4d7b60");
 
     @Mock
     private RecipeRepository recipeRepository;
@@ -46,26 +49,25 @@ class RecipeServiceTest {
 
     @Test
     void testFindRecipe_ok() {
-        var mockRecipe = mockRecipe(3L);
-        when(recipeRepository.findById(3L)).thenReturn(ofNullable(mockRecipe));
+        var mockRecipe = mockRecipe(RECIPE_ID);
+        when(recipeRepository.findById(RECIPE_ID)).thenReturn(ofNullable(mockRecipe));
 
-        assertEquals(recipeService.getRecipeById(3L), mockRecipe);
+        assertEquals(recipeService.getRecipeById(RECIPE_ID), mockRecipe);
     }
 
     @Test
     void testFindRecipe_notFound() {
-        assertThrows(ResourceNotFoundException.class, () -> recipeService.getRecipeById(3L));
+        assertThrows(ResourceNotFoundException.class, () -> recipeService.getRecipeById(RECIPE_ID));
     }
 
     @Test
     void testUpdateRecipe_ok() {
-        var existingRecipe = mockRecipe(5L);
+        var existingRecipe = mockRecipe(RECIPE_ID);
         existingRecipe.setCreatedBy("owner@example.com");
-        when(recipeRepository.findById(5L)).thenReturn(ofNullable(existingRecipe));
-        when(recipeRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(recipeRepository.findById(RECIPE_ID)).thenReturn(ofNullable(existingRecipe));
 
         var incoming = Recipe.builder().name("Updated Pancakes").instructions(List.of()).build();
-        var result = recipeService.updateRecipe(5L, incoming, "owner@example.com");
+        var result = recipeService.updateRecipe(RECIPE_ID, incoming, "owner@example.com");
 
         assertEquals("owner@example.com", result.getCreatedBy());
         assertEquals("Updated Pancakes", result.getName());
@@ -73,62 +75,68 @@ class RecipeServiceTest {
 
     @Test
     void testUpdateRecipe_forbidden_whenNotOwner() {
-        var existingRecipe = mockRecipe(5L);
+        var existingRecipe = mockRecipe(RECIPE_ID);
         existingRecipe.setCreatedBy("owner@example.com");
-        when(recipeRepository.findById(5L)).thenReturn(ofNullable(existingRecipe));
+        when(recipeRepository.findById(RECIPE_ID)).thenReturn(ofNullable(existingRecipe));
 
         var incoming = Recipe.builder().name("Updated Pancakes").instructions(List.of()).build();
 
         assertThrows(ForbiddenException.class,
-                () -> recipeService.updateRecipe(5L, incoming, "someone-else@example.com"));
+                () -> recipeService.updateRecipe(RECIPE_ID, incoming, "someone-else@example.com"));
     }
 
     @Test
     void testDeleteRecipe_ok() {
-        var existingRecipe = mockRecipe(5L);
+        var existingRecipe = mockRecipe(RECIPE_ID);
         existingRecipe.setCreatedBy("owner@example.com");
-        when(recipeRepository.findById(5L)).thenReturn(ofNullable(existingRecipe));
+        when(recipeRepository.findById(RECIPE_ID)).thenReturn(ofNullable(existingRecipe));
 
-        recipeService.deleteRecipe(5L, "owner@example.com");
+        recipeService.deleteRecipe(RECIPE_ID, "owner@example.com");
 
+        verify(recipeMadeEventRepository).deleteByRecipeId(RECIPE_ID);
         verify(instructionRepository).deleteAll(existingRecipe.getInstructions());
         verify(recipeRepository).delete(existingRecipe);
     }
 
     @Test
     void testDeleteRecipe_forbidden_whenNotOwner() {
-        var existingRecipe = mockRecipe(5L);
+        var existingRecipe = mockRecipe(RECIPE_ID);
         existingRecipe.setCreatedBy("owner@example.com");
-        when(recipeRepository.findById(5L)).thenReturn(ofNullable(existingRecipe));
+        when(recipeRepository.findById(RECIPE_ID)).thenReturn(ofNullable(existingRecipe));
 
         assertThrows(ForbiddenException.class,
-                () -> recipeService.deleteRecipe(5L, "someone-else@example.com"));
+                () -> recipeService.deleteRecipe(RECIPE_ID, "someone-else@example.com"));
 
         verify(recipeRepository, never()).delete(any());
     }
 
     @Test
     void testDeleteRecipe_notFound() {
-        assertThrows(ResourceNotFoundException.class, () -> recipeService.deleteRecipe(5L, "owner@example.com"));
+        assertThrows(ResourceNotFoundException.class, () -> recipeService.deleteRecipe(RECIPE_ID, "owner@example.com"));
     }
 
     @Test
     void testRegisterRecipeMadeEvent_ok() {
-        when(recipeRepository.existsById(5L)).thenReturn(true);
+        when(recipeRepository.existsById(RECIPE_ID)).thenReturn(true);
         when(recipeMadeEventRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var event = recipeService.registerRecipeMadeEvent(5L, "cook@example.com");
+        var event = recipeService.registerRecipeMadeEvent(RECIPE_ID, "cook@example.com");
 
-        assertEquals(5L, event.getRecipeId());
+        assertEquals(RECIPE_ID, event.getRecipeId());
         assertEquals("cook@example.com", event.getEmail());
     }
 
     @Test
+    void testGetRecipeMadeSummary_notFound() {
+        assertThrows(ResourceNotFoundException.class, () -> recipeService.getRecipeMadeSummary(RECIPE_ID));
+    }
+
+    @Test
     void testRegisterRecipeMadeEvent_notFound() {
-        when(recipeRepository.existsById(5L)).thenReturn(false);
+        when(recipeRepository.existsById(RECIPE_ID)).thenReturn(false);
 
         assertThrows(ResourceNotFoundException.class,
-                () -> recipeService.registerRecipeMadeEvent(5L, "cook@example.com"));
+                () -> recipeService.registerRecipeMadeEvent(RECIPE_ID, "cook@example.com"));
     }
 
 }
