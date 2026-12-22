@@ -1,6 +1,7 @@
 package nl.vanbijleveld.dev.recipemanager.service;
 
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import nl.vanbijleveld.dev.recipemanager.dao.IngredientRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.InstructionRepository;
 import nl.vanbijleveld.dev.recipemanager.dao.RecipeMadeEventRepository;
@@ -28,6 +29,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @AllArgsConstructor
 public class RecipeService {
@@ -78,9 +80,7 @@ public class RecipeService {
     public Recipe updateRecipe(UUID id, Recipe recipe, String requestedBy) {
         var currentRecipe = recipeRepository.findById(id).orElseThrow(() -> recipeNotFound(id));
 
-        if (!Objects.equals(currentRecipe.getCreatedBy(), requestedBy)) {
-            throw new ForbiddenException("Recipe %s can only be updated by its owner".formatted(id));
-        }
+        requireOwner(currentRecipe, requestedBy, "updated");
 
         currentRecipe.setName(recipe.getName());
         currentRecipe.setDescription(recipe.getDescription());
@@ -96,9 +96,7 @@ public class RecipeService {
     public void deleteRecipe(UUID id, String requestedBy) {
         var recipe = recipeRepository.findById(id).orElseThrow(() -> recipeNotFound(id));
 
-        if (!Objects.equals(recipe.getCreatedBy(), requestedBy)) {
-            throw new ForbiddenException("Recipe %s can only be deleted by its owner".formatted(id));
-        }
+        requireOwner(recipe, requestedBy, "deleted");
 
         recipeMadeEventRepository.deleteByRecipeId(id);
         recipe.getInstructions().forEach(instruction -> ingredientRepository.deleteAll(instruction.getIngredients()));
@@ -130,6 +128,13 @@ public class RecipeService {
     /** Recipes that were never made are not in the list. */
     public List<RecipeLastMade> findLastMadePerRecipe() {
         return recipeMadeEventRepository.findLastMadePerRecipe();
+    }
+
+    private static void requireOwner(Recipe recipe, String requestedBy, String action) {
+        if (!Objects.equals(recipe.getCreatedBy(), requestedBy)) {
+            log.warn("Access denied for {}: recipe {} can only be {} by its owner", requestedBy, recipe.getId(), action);
+            throw new ForbiddenException("Recipe %s can only be %s by its owner".formatted(recipe.getId(), action));
+        }
     }
 
     private ResourceNotFoundException recipeNotFound(UUID recipeId) {

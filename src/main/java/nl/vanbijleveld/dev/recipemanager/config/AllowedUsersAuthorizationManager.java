@@ -13,11 +13,11 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 /**
- * Grants access only to authenticated JWTs whose {@code email} claim is on the allow-list.
+ * Grants access only to authenticated JWTs with a verified {@code email} that is on the allow-list.
  * <p>
  * Google signs ID tokens for <em>any</em> Google account, so a valid signature alone is not
  * enough once the API is reachable from the internet. An empty allow-list means "every
- * authenticated user" — convenient for local development, and logged loudly at startup.
+ * user with a verified e-mail address" — convenient for local development, and logged loudly at startup.
  */
 @Slf4j
 public class AllowedUsersAuthorizationManager implements AuthorizationManager<RequestAuthorizationContext> {
@@ -31,7 +31,7 @@ public class AllowedUsersAuthorizationManager implements AuthorizationManager<Re
                 .map(email -> email.toLowerCase(Locale.ROOT))
                 .collect(Collectors.toUnmodifiableSet());
         if (this.allowedEmails.isEmpty()) {
-            log.warn("security.allowed-emails is empty: every authenticated user is allowed");
+            log.warn("security.allowed-emails is empty: every user with a verified e-mail address is allowed");
         }
     }
 
@@ -42,14 +42,21 @@ public class AllowedUsersAuthorizationManager implements AuthorizationManager<Re
         if (!(authentication.get() instanceof JwtAuthenticationToken jwtAuth) || !jwtAuth.isAuthenticated()) {
             return new AuthorizationDecision(false);
         }
-        if (allowedEmails.isEmpty()) {
-            return new AuthorizationDecision(true);
-        }
         String email = jwtAuth.getToken().getClaimAsString("email");
-        Boolean verified = jwtAuth.getToken().getClaimAsBoolean("email_verified");
-        boolean allowed = email != null
-                && !Boolean.FALSE.equals(verified)
-                && allowedEmails.contains(email.toLowerCase(Locale.ROOT));
-        return new AuthorizationDecision(allowed);
+        // Also without an allow-list: recipes belong to an e-mail address, so it must be proven.
+        if (email == null || !Boolean.TRUE.equals(jwtAuth.getToken().getClaimAsBoolean("email_verified"))) {
+            return deny(context, email, "no verified e-mail address in token");
+        }
+        if (!allowedEmails.isEmpty() && !allowedEmails.contains(email.toLowerCase(Locale.ROOT))) {
+            return deny(context, email, "not on the allow-list");
+        }
+        return new AuthorizationDecision(true);
+    }
+
+    private static AuthorizationDecision deny(RequestAuthorizationContext context, String email, String reason) {
+        // The raw URI is still percent-encoded, so it cannot forge extra log lines.
+        log.warn("Access denied for {}: {} ({} {})", email, reason,
+                context.getRequest().getMethod(), context.getRequest().getRequestURI());
+        return new AuthorizationDecision(false);
     }
 }

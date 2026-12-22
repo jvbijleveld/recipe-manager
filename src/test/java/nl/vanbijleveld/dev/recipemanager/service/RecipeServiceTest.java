@@ -14,6 +14,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +25,7 @@ import static nl.vanbijleveld.dev.recipemanager.fixture.RecipeFixture.mockRecipe
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,7 +33,7 @@ import static org.mockito.Mockito.when;
 
 // Deliberately PER_METHOD (the default): PER_CLASS reuses one instance, so mocks
 // are created once per class and stubs leak between test methods.
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class RecipeServiceTest {
 
     private static final UUID RECIPE_ID = UUID.fromString("0b9f5c1e-6f0a-4d7e-9a53-2f1c8e4d7b60");
@@ -131,13 +134,14 @@ class RecipeServiceTest {
     }
 
     @Test
-    void testDeleteRecipe_forbidden_whenNotOwner() {
+    void testDeleteRecipe_forbidden_whenNotOwner(CapturedOutput output) {
         var existingRecipe = mockRecipe(RECIPE_ID);
         existingRecipe.setCreatedBy("owner@example.com");
         when(recipeRepository.findById(RECIPE_ID)).thenReturn(ofNullable(existingRecipe));
 
         assertThrows(ForbiddenException.class,
                 () -> recipeService.deleteRecipe(RECIPE_ID, "someone-else@example.com"));
+        assertTrue(output.getOut().contains("Access denied for someone-else@example.com: recipe " + RECIPE_ID));
 
         verify(recipeRepository, never()).delete(any());
     }

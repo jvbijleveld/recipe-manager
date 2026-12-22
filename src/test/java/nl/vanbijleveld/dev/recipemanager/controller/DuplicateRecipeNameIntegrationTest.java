@@ -60,7 +60,7 @@ class DuplicateRecipeNameIntegrationTest {
     }
 
     private void expectConflict(MockHttpServletRequestBuilder request, String name) throws Exception {
-        mockMvc.perform(request.with(jwt().jwt(j -> j.claim("email", OWNER)))
+        mockMvc.perform(request.with(jwt().jwt(j -> j.claim("email", OWNER).claim("email_verified", true)))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"%s\",\"instructions\":[]}".formatted(name)))
                 .andExpect(status().isConflict())

@@ -71,7 +71,7 @@ Any other change to update semantics needs to be handled explicitly in this reco
 
 ### Security
 
-`WebSecurityConfiguration` configures the app as an OAuth2 **resource server** validating JWTs against the issuer in `spring.security.oauth2.resourceserver.jwt.issuer-uri` (`application.yml`, currently Google's issuer). Every endpoint requires a valid bearer JWT except `/ping`.
+`WebSecurityConfiguration` configures the app as an OAuth2 **resource server** validating JWTs against the issuer in `spring.security.oauth2.resourceserver.jwt.issuer-uri` (`application.yml`, currently Google's issuer). Every endpoint requires a valid bearer JWT except `/ping`. The token must also have `email_verified: true` (even with an empty `ALLOWED_EMAILS`, because recipes are owned by e-mail address), so tests need `jwt()` with both the `email` and `email_verified` claims. Denied access (403) and deletions are logged with the e-mail address.
 
 The `JwtDecoder` is **auto-configured from the issuer-uri property** — do not wire one by hand. Boot wraps it in a lazy supplier, whereas calling `JwtDecoders.fromIssuerLocation(...)` inside the bean method forces OIDC discovery during context refresh and makes startup fail whenever the identity provider is unreachable.
 

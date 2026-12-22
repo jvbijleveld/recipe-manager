@@ -3,6 +3,7 @@ package nl.vanbijleveld.dev.recipemanager.controller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import lombok.extern.slf4j.Slf4j;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeLastMade;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeMadeEventResponse;
 import nl.vanbijleveld.dev.recipemanager.dto.RecipeMadeSummary;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @RestController
 public class RecipeController {
 
@@ -66,7 +68,10 @@ public class RecipeController {
     @DeleteMapping(value = "/recipe/{recipeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteRecipe(@PathVariable UUID recipeId, @AuthenticationPrincipal Jwt jwt) {
-        recipeService.deleteRecipe(recipeId, jwt.getClaimAsString(CLAIMS_STRING));
+        var email = jwt.getClaimAsString(CLAIMS_STRING);
+        recipeService.deleteRecipe(recipeId, email);
+        // Logged here and not in the service, because only now the transaction has committed.
+        log.info("Recipe {} deleted by {}", recipeId, email);
     }
 
     @GetMapping(value = "/recipe/{recipeId}/made")

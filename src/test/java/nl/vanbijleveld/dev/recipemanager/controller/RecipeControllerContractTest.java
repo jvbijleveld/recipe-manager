@@ -208,7 +208,7 @@ class RecipeControllerContractTest {
     }
 
     private static MockHttpServletRequestBuilder withToken(MockHttpServletRequestBuilder request) {
-        return request.with(jwt().jwt(j -> j.claim("email", EMAIL)));
+        return request.with(jwt().jwt(j -> j.claim("email", EMAIL).claim("email_verified", true)));
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {
